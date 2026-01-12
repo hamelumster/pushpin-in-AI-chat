@@ -1,0 +1,291 @@
+/* AI Chat Bookmarks - Content Styles */
+
+/* Overlay */
+.ai-bookmark-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 999998;
+  animation: ai-bookmark-fade-in 0.2s ease;
+}
+
+/* Modal Dialog */
+.ai-bookmark-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  z-index: 999999;
+  min-width: 400px;
+  max-width: 500px;
+  animation: ai-bookmark-slide-up 0.3s ease;
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  .ai-bookmark-modal {
+    background: #2d2d2d;
+    color: #e0e0e0;
+  }
+  
+  .ai-bookmark-input {
+    background: #3d3d3d;
+    color: #e0e0e0;
+    border-color: #4d4d4d;
+  }
+  
+  .ai-bookmark-preview {
+    background: #3d3d3d;
+    border-color: #4d4d4d;
+  }
+  
+  .ai-bookmark-text {
+    color: #b0b0b0;
+  }
+}
+
+/* Header */
+.ai-bookmark-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.ai-bookmark-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ai-bookmark-header {
+    border-bottom-color: #4d4d4d;
+  }
+  
+  .ai-bookmark-header h3 {
+    color: #e0e0e0;
+  }
+}
+
+.ai-bookmark-close {
+  background: none;
+  border: none;
+  font-size: 28px;
+  color: #666;
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: background 0.2s;
+}
+
+.ai-bookmark-close:hover {
+  background: #f0f0f0;
+  color: #1a1a1a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ai-bookmark-close:hover {
+    background: #4d4d4d;
+    color: #e0e0e0;
+  }
+}
+
+/* Body */
+.ai-bookmark-body {
+  padding: 24px;
+}
+
+.ai-bookmark-body label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  font-size: 14px;
+  color: #333;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ai-bookmark-body label {
+    color: #d0d0d0;
+  }
+}
+
+.ai-bookmark-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid #d0d0d0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+
+.ai-bookmark-input:focus {
+  outline: none;
+  border-color: #4a90e2;
+}
+
+.ai-bookmark-input.ai-bookmark-error {
+  border-color: #e74c3c;
+  animation: ai-bookmark-shake 0.3s;
+}
+
+.ai-bookmark-preview {
+  margin-top: 16px;
+  padding: 12px;
+  background: #f8f9fa;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.ai-bookmark-preview strong {
+  display: block;
+  margin-bottom: 8px;
+  color: #555;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ai-bookmark-preview strong {
+    color: #b0b0b0;
+  }
+}
+
+.ai-bookmark-text {
+  color: #666;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* Footer */
+.ai-bookmark-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid #e0e0e0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ai-bookmark-footer {
+    border-top-color: #4d4d4d;
+  }
+}
+
+.ai-bookmark-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.ai-bookmark-cancel {
+  background: #f0f0f0;
+  color: #333;
+}
+
+.ai-bookmark-cancel:hover {
+  background: #e0e0e0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ai-bookmark-cancel {
+    background: #3d3d3d;
+    color: #e0e0e0;
+  }
+  
+  .ai-bookmark-cancel:hover {
+    background: #4d4d4d;
+  }
+}
+
+.ai-bookmark-save {
+  background: #4a90e2;
+  color: white;
+}
+
+.ai-bookmark-save:hover {
+  background: #357abd;
+}
+
+/* Toast Notification */
+.ai-bookmark-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: #333;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  z-index: 1000000;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.3s ease;
+}
+
+.ai-bookmark-toast-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Highlight Effect */
+.ai-bookmark-highlight {
+  animation: ai-bookmark-highlight-pulse 2s ease;
+  position: relative;
+}
+
+@keyframes ai-bookmark-highlight-pulse {
+  0%, 100% {
+    background: transparent;
+  }
+  50% {
+    background: rgba(74, 144, 226, 0.2);
+  }
+}
+
+/* Animations */
+@keyframes ai-bookmark-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ai-bookmark-slide-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -45%);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@keyframes ai-bookmark-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
