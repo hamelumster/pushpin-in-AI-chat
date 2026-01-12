@@ -431,6 +431,18 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
 
   let found = false;
 
+  // Check if page has content loaded
+  const platform = detectPlatform();
+  const allContainers = getAllMessageContainers(platform);
+
+  if (allContainers.length === 0 && retryCount < 10) {
+    console.log('⏳ Page content not loaded yet, waiting...');
+    setTimeout(() => {
+      findAndScrollToText(textAnchor, retryCount + 1);
+    }, 500);
+    return;
+  }
+
   // STRATEGY 1: Try to find by XPath (most reliable)
   if (textAnchor.xpath) {
     console.log('📍 Trying XPath:', textAnchor.xpath.substring(0, 80) + '...');
@@ -471,10 +483,6 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
   // STRATEGY 2: Fallback - search by text content
   if (!found) {
     console.log('🔄 Falling back to text search...');
-
-    const platform = detectPlatform();
-    const allContainers = getAllMessageContainers(platform);
-
     console.log(`📦 Found ${allContainers.length} message containers on page`);
 
     for (let i = 0; i < allContainers.length; i++) {
@@ -527,11 +535,12 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
 
   // Retry if not found
   if (!found) {
-    if (retryCount < 5) {
-      console.log('⏳ Text not found, retrying in 1 second...');
+    if (retryCount < 8) {
+      const delay = retryCount < 3 ? 1000 : 2000; // First 3 attempts: 1s, then 2s
+      console.log(`⏳ Text not found, retrying in ${delay/1000} second(s)...`);
       setTimeout(() => {
         findAndScrollToText(textAnchor, retryCount + 1);
-      }, 1000);
+      }, delay);
     } else {
       console.error('❌ Text not found after', retryCount + 1, 'attempts');
       showToast('⚠ Текст не найден на странице');

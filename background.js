@@ -124,7 +124,7 @@ function waitForPageLoadInBackground(tabId, bookmark, maxAttempts = 20) {
         navigationSent = true;
         console.log('✅ [Background] Page loaded, waiting for dynamic content...');
 
-        // Give extra time for dynamic content to render (2 seconds for AI chat pages)
+        // Give extra time for dynamic content to render (3 seconds for AI chat pages)
         setTimeout(() => {
           console.log('🔍 [Background] Sending navigation message...');
           chrome.tabs.sendMessage(tabId, {
@@ -134,7 +134,7 @@ function waitForPageLoadInBackground(tabId, bookmark, maxAttempts = 20) {
             if (chrome.runtime.lastError) {
               console.error('❌ [Background] Navigation error:', chrome.runtime.lastError);
 
-              // Retry once more after another second
+              // Retry once more after another 2 seconds
               setTimeout(() => {
                 console.log('🔄 [Background] Retrying navigation message...');
                 chrome.tabs.sendMessage(tabId, {
@@ -147,12 +147,12 @@ function waitForPageLoadInBackground(tabId, bookmark, maxAttempts = 20) {
                     console.log('✅ [Background] Navigation message sent on retry');
                   }
                 });
-              }, 1000);
+              }, 2000);
             } else {
               console.log('✅ [Background] Navigation message sent successfully');
             }
           });
-        }, 2000); // 2 seconds for dynamic content
+        }, 3000); // 3 seconds for dynamic content
       } else if (attempts < maxAttempts && !navigationSent) {
         // Retry after 500ms
         setTimeout(checkAndNavigate, 500);
