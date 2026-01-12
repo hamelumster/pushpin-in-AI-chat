@@ -155,9 +155,11 @@ function showBookmarkDialog(selectedText) {
   dialog.querySelector('.ai-bookmark-save').addEventListener('click', () => {
     const name = input.value.trim();
     if (name) {
-      saveBookmarkData(name, selectedText);
-      dialog.remove();
-      showToast('✓ Закладка сохранена');
+      const success = saveBookmarkData(name, selectedText);
+      if (success) {
+        dialog.remove();
+        showToast('✓ Закладка сохранена');
+      }
     } else {
       input.classList.add('ai-bookmark-error');
       setTimeout(() => input.classList.remove('ai-bookmark-error'), 500);
@@ -196,26 +198,29 @@ function showBookmarkDialog(selectedText) {
 // Save bookmark data
 function saveBookmarkData(name, selectedText) {
   const selection = window.getSelection();
-  if (!selection.rangeCount) return;
-  
+  if (!selection.rangeCount) {
+    showToast('⚠ Не удалось получить выделение');
+    return false;
+  }
+
   const range = selection.getRangeAt(0);
   const messageElement = findMessageContainer(range.commonAncestorContainer);
-  
+
   if (!messageElement) {
     showToast('⚠ Не удалось определить сообщение');
-    return;
+    return false;
   }
-  
+
   const chatInfo = getChatInfo();
   const textAnchor = createTextAnchor(selectedText, messageElement);
-  
+
   const bookmark = {
     name: name,
     ...chatInfo,
     textAnchor: textAnchor,
     messagePreview: messageElement.textContent.substring(0, 200)
   };
-  
+
   // Send to background script
   chrome.runtime.sendMessage({
     action: 'saveBookmark',
@@ -225,6 +230,8 @@ function saveBookmarkData(name, selectedText) {
       console.log('Bookmark saved successfully');
     }
   });
+
+  return true;
 }
 
 // Show toast notification
