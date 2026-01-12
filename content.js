@@ -485,7 +485,18 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
       const elementText = element.textContent.replace(/\s+/g, ' ').trim();
       if (elementText.includes(textAnchor.selectedText)) {
         console.log('✅ Text verified in element');
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        // NEW: Find exact text node inside container
+        const exactNode = findTextNodeInElement(element, textAnchor.selectedText);
+
+        if (exactNode) {
+          console.log('🎯 Found exact text node, scrolling to precise location');
+          scrollToTextNode(exactNode);
+        } else {
+          console.log('⚠ Exact text node not found, scrolling to container');
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
         highlightElement(element);
         showToast('✓ Закладка найдена');
         found = true;
@@ -518,7 +529,16 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
           const preview = containerText.substring(0, textAnchor.messagePreview.length);
           if (preview === textAnchor.messagePreview) {
             console.log(`✅ Found exact match by text + preview at container #${i}`);
-            container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            // Find exact text node
+            const exactNode = findTextNodeInElement(container, textAnchor.selectedText);
+            if (exactNode) {
+              console.log('🎯 Scrolling to exact text node');
+              scrollToTextNode(exactNode);
+            } else {
+              container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
             highlightElement(container);
             showToast('✓ Закладка найдена');
             found = true;
@@ -527,7 +547,16 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
         } else {
           // No preview, just match by text
           console.log(`✅ Found match by text at container #${i}`);
-          container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+          // Find exact text node
+          const exactNode = findTextNodeInElement(container, textAnchor.selectedText);
+          if (exactNode) {
+            console.log('🎯 Scrolling to exact text node');
+            scrollToTextNode(exactNode);
+          } else {
+            container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+
           highlightElement(container);
           showToast('✓ Закладка найдена');
           found = true;
@@ -622,6 +651,67 @@ function compareMessageIdentifiers(element, savedIdentifiers) {
   }
 
   return score;
+}
+
+// Find exact text node inside element
+function findTextNodeInElement(element, searchText) {
+  const normalizedSearch = searchText.replace(/\s+/g, ' ').trim();
+
+  // Use TreeWalker to find all text nodes
+  const walker = document.createTreeWalker(
+    element,
+    NodeFilter.SHOW_TEXT,
+    null,
+    false
+  );
+
+  let node;
+  while (node = walker.nextNode()) {
+    const normalizedText = node.textContent.replace(/\s+/g, ' ').trim();
+    if (normalizedText.includes(normalizedSearch)) {
+      return node;
+    }
+  }
+
+  return null;
+}
+
+// Scroll to specific text node
+function scrollToTextNode(textNode) {
+  try {
+    // Create a range for the text node
+    const range = document.createRange();
+    range.selectNodeContents(textNode);
+
+    // Create a temporary marker element at the exact position
+    const marker = document.createElement('span');
+    marker.id = 'ai-bookmark-scroll-marker';
+    marker.style.cssText = 'position: absolute; width: 1px; height: 1px;';
+
+    // Insert marker at the start of the text
+    range.insertNode(marker);
+
+    // Scroll to marker - it will be at the TOP of viewport
+    marker.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',  // Put marker at the top
+      inline: 'nearest'
+    });
+
+    // Remove marker after scrolling
+    setTimeout(() => {
+      if (marker && marker.parentNode) {
+        marker.parentNode.removeChild(marker);
+      }
+    }, 1000);
+
+  } catch (e) {
+    console.error('Error scrolling to text node:', e);
+    // Fallback: scroll to parent element
+    if (textNode.parentElement) {
+      textNode.parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
 }
 
 // Highlight element temporarily
