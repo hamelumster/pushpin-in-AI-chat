@@ -64,26 +64,74 @@ function extractChatId(url, platform) {
 function findMessageContainer(element) {
   const platform = detectPlatform();
   let current = element;
-  
+
   // Platform-specific selectors for message containers
   const selectors = {
-    'chatgpt': '[data-message-author-role], [data-testid^="conversation-turn"]',
-    'claude': '[data-test-render-count], .font-claude-message',
-    'gemini': '[data-message-index], .message-content',
-    'deepseek': '.message-wrapper, .chat-message'
+    'chatgpt': [
+      '[data-message-author-role]',
+      '[data-testid^="conversation-turn"]',
+      '[data-message-id]',
+      '.group.w-full',
+      'article',
+      '.text-message'
+    ],
+    'claude': [
+      '[data-test-render-count]',
+      '.font-claude-message',
+      '[data-testid="user-message"]',
+      '[data-testid="assistant-message"]',
+      '.whitespace-pre-wrap',
+      'div[class*="message"]'
+    ],
+    'gemini': [
+      '[data-message-index]',
+      '.message-content',
+      '.model-response-text',
+      '.user-query',
+      'message-content',
+      'model-response'
+    ],
+    'deepseek': [
+      '.message-wrapper',
+      '.chat-message',
+      '[class*="message"]',
+      '[class*="chat"]'
+    ]
   };
-  
-  const selector = selectors[platform];
-  if (!selector) return null;
-  
+
+  const platformSelectors = selectors[platform] || [];
+
   // Traverse up to find message container
   while (current && current !== document.body) {
-    if (current.matches && current.matches(selector)) {
-      return current;
+    if (current.matches) {
+      // Try each selector
+      for (const selector of platformSelectors) {
+        try {
+          if (current.matches(selector)) {
+            return current;
+          }
+        } catch (e) {
+          // Invalid selector, skip
+          continue;
+        }
+      }
     }
     current = current.parentElement;
   }
-  
+
+  // Fallback: find any parent with substantial text content
+  current = element;
+  while (current && current !== document.body) {
+    if (current.nodeType === 1) { // Element node
+      const textLength = (current.textContent || '').trim().length;
+      // If element has substantial text (more than 50 chars) and has some structure
+      if (textLength > 50 && current.children.length > 0) {
+        return current;
+      }
+    }
+    current = current.parentElement;
+  }
+
   return null;
 }
 
@@ -199,17 +247,30 @@ function showBookmarkDialog(selectedText) {
 function saveBookmarkData(name, selectedText) {
   const selection = window.getSelection();
   if (!selection.rangeCount) {
+    console.error('No selection range found');
     showToast('⚠ Не удалось получить выделение');
     return false;
   }
 
   const range = selection.getRangeAt(0);
-  const messageElement = findMessageContainer(range.commonAncestorContainer);
+  const startContainer = range.commonAncestorContainer;
+
+  console.log('Selection info:', {
+    selectedText: selectedText.substring(0, 50),
+    startContainer: startContainer,
+    platform: detectPlatform()
+  });
+
+  const messageElement = findMessageContainer(startContainer);
 
   if (!messageElement) {
+    console.error('Could not find message container for element:', startContainer);
+    console.error('Parent elements:', getParentChain(startContainer, 5));
     showToast('⚠ Не удалось определить сообщение');
     return false;
   }
+
+  console.log('Found message container:', messageElement);
 
   const chatInfo = getChatInfo();
   const textAnchor = createTextAnchor(selectedText, messageElement);
@@ -232,6 +293,41 @@ function saveBookmarkData(name, selectedText) {
   });
 
   return true;
+}
+
+// Helper function to debug parent chain
+function getParentChain(element, maxDepth = 5) {
+  const chain = [];
+  let current = element;
+  let depth = 0;
+
+  while (current && current !== document.body && depth < maxDepth) {
+    const info = {
+      tagName: current.tagName || current.nodeName,
+      className: current.className || '',
+      id: current.id || '',
+      textLength: (current.textContent || '').length
+    };
+
+    // Add data attributes
+    if (current.nodeType === 1) {
+      const dataAttrs = {};
+      for (const attr of (current.attributes || [])) {
+        if (attr.name.startsWith('data-')) {
+          dataAttrs[attr.name] = attr.value;
+        }
+      }
+      if (Object.keys(dataAttrs).length > 0) {
+        info.dataAttrs = dataAttrs;
+      }
+    }
+
+    chain.push(info);
+    current = current.parentElement;
+    depth++;
+  }
+
+  return chain;
 }
 
 // Show toast notification
