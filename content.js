@@ -141,47 +141,6 @@ function findMessageContainer(element) {
   return null;
 }
 
-// Extract clean chat message text (without UI elements)
-function extractChatMessageText(messageElement) {
-  // Clone element to avoid modifying original
-  const clone = messageElement.cloneNode(true);
-
-  // Remove all UI/service elements that shouldn't be part of the message
-  const selectorsToRemove = [
-    '.ai-bookmark-dialog',
-    '#ai-bookmark-dialog',
-    'button',
-    'input',
-    'textarea',
-    'select',
-    '[role="button"]',
-    '.metadata',
-    '.timestamp',
-    '.actions',
-    '.toolbar',
-    '[class*="button"]',
-    '[class*="input"]',
-    'script',
-    'style'
-  ];
-
-  selectorsToRemove.forEach(selector => {
-    try {
-      clone.querySelectorAll(selector).forEach(el => el.remove());
-    } catch (e) {
-      // Invalid selector, skip
-    }
-  });
-
-  // Get text and normalize whitespace
-  let text = clone.textContent || '';
-
-  // Normalize: replace multiple spaces/newlines with single space
-  text = text.replace(/\s+/g, ' ').trim();
-
-  return text;
-}
-
 // Create XPath for an element
 function getXPath(element) {
   if (element.id) {
@@ -614,43 +573,6 @@ function getAllMessageContainers(platform) {
     console.error('Error querying selectors:', e);
     return [];
   }
-}
-
-// Compare message identifiers to find exact match
-function compareMessageIdentifiers(element, savedIdentifiers) {
-  let score = 0;
-
-  // Check data attributes
-  for (const [attrName, attrValue] of Object.entries(savedIdentifiers)) {
-    if (attrName.startsWith('data-') && element.hasAttribute && element.hasAttribute(attrName)) {
-      if (element.getAttribute(attrName) === attrValue) {
-        score += 15; // Strong match
-      }
-    }
-  }
-
-  // Check element index
-  if (savedIdentifiers.elementIndex !== undefined) {
-    const parent = element.parentElement;
-    if (parent) {
-      const siblings = Array.from(parent.children);
-      const currentIndex = siblings.indexOf(element);
-      if (currentIndex === savedIdentifiers.elementIndex) {
-        score += 10;
-      }
-    }
-  }
-
-  // Check classes
-  if (savedIdentifiers.classes && element.className && typeof element.className === 'string') {
-    const currentClasses = element.className.split(' ').filter(c => c.length > 0);
-    const matchingClasses = savedIdentifiers.classes.filter(c => currentClasses.includes(c));
-    if (matchingClasses.length > 0) {
-      score += Math.min(matchingClasses.length * 2, 10);
-    }
-  }
-
-  return score;
 }
 
 // Find exact text node inside element
