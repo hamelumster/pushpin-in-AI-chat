@@ -33,6 +33,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   } else if (request.action === "deleteBookmark") {
     deleteBookmark(request.id);
     sendResponse({ success: true });
+  } else if (request.action === "navigateToBookmarkFromPopup") {
+    // Handle navigation request from popup
+    navigateToBookmarkInBackground(request.bookmark, request.tabId, request.currentUrl);
+    sendResponse({ success: true });
   }
 });
 
@@ -61,9 +65,115 @@ async function getBookmarks() {
 async function deleteBookmark(id) {
   const result = await chrome.storage.local.get(['bookmarks']);
   const bookmarks = result.bookmarks || [];
-  
+
   const filteredBookmarks = bookmarks.filter(b => b.id !== id);
   await chrome.storage.local.set({ bookmarks: filteredBookmarks });
-  
+
   console.log('Bookmark deleted:', id);
+}
+
+// Navigate to bookmark (runs in background, persists after popup closes)
+function navigateToBookmarkInBackground(bookmark, tabId, currentUrl) {
+  console.log('🚀 Background navigation started for tab:', tabId);
+
+  // Check if we're on the same page
+  const isSamePage = currentUrl === bookmark.url ||
+                     currentUrl.startsWith(bookmark.url.split('?')[0]);
+
+  if (isSamePage) {
+    console.log('✓ Same page, sending immediate navigation message');
+    // Same page, just scroll to bookmark
+    chrome.tabs.sendMessage(tabId, {
+      action: 'navigateToBookmark',
+      bookmark: bookmark
+    }, (response) => {
+      if (chrome.runtime.lastError) {
+        console.error('❌ Failed to send message:', chrome.runtime.lastError);
+      } else {
+        console.log('✓ Navigation message sent successfully');
+      }
+    });
+  } else {
+    console.log('🔄 Different page, navigating to:', bookmark.url);
+    // Different page, navigate first then scroll
+    chrome.tabs.update(tabId, { url: bookmark.url }, () => {
+      // Wait for page to load using smart detection
+      waitForPageLoadInBackground(tabId, bookmark);
+    });
+  }
+}
+
+// Wait for page to fully load before navigating (runs in background)
+function waitForPageLoadInBackground(tabId, bookmark, maxAttempts = 20) {
+  let attempts = 0;
+  let navigationSent = false;
+
+  const checkAndNavigate = () => {
+    attempts++;
+
+    chrome.tabs.get(tabId, (tab) => {
+      if (chrome.runtime.lastError) {
+        console.error('❌ Tab error:', chrome.runtime.lastError);
+        return;
+      }
+
+      console.log('📍 [Background] Waiting for page load - Tab status:', tab.status, 'Attempt:', attempts);
+
+      // Check if page is fully loaded
+      if (tab.status === 'complete' && !navigationSent) {
+        navigationSent = true;
+        console.log('✅ [Background] Page loaded, waiting for dynamic content...');
+
+        // Give extra time for dynamic content to render (2 seconds for AI chat pages)
+        setTimeout(() => {
+          console.log('🔍 [Background] Sending navigation message...');
+          chrome.tabs.sendMessage(tabId, {
+            action: 'navigateToBookmark',
+            bookmark: bookmark
+          }, (response) => {
+            if (chrome.runtime.lastError) {
+              console.error('❌ [Background] Navigation error:', chrome.runtime.lastError);
+
+              // Retry once more after another second
+              setTimeout(() => {
+                console.log('🔄 [Background] Retrying navigation message...');
+                chrome.tabs.sendMessage(tabId, {
+                  action: 'navigateToBookmark',
+                  bookmark: bookmark
+                }, (response2) => {
+                  if (chrome.runtime.lastError) {
+                    console.error('❌ [Background] Retry failed:', chrome.runtime.lastError);
+                  } else {
+                    console.log('✅ [Background] Navigation message sent on retry');
+                  }
+                });
+              }, 1000);
+            } else {
+              console.log('✅ [Background] Navigation message sent successfully');
+            }
+          });
+        }, 2000); // 2 seconds for dynamic content
+      } else if (attempts < maxAttempts && !navigationSent) {
+        // Retry after 500ms
+        setTimeout(checkAndNavigate, 500);
+      } else if (!navigationSent) {
+        console.error('⏱️ [Background] Page load timeout after', attempts, 'attempts');
+        navigationSent = true;
+
+        // Try anyway as last resort
+        console.log('🔄 [Background] Attempting navigation anyway...');
+        chrome.tabs.sendMessage(tabId, {
+          action: 'navigateToBookmark',
+          bookmark: bookmark
+        }, (response) => {
+          if (chrome.runtime.lastError) {
+            console.error('❌ [Background] Last resort navigation failed:', chrome.runtime.lastError);
+          }
+        });
+      }
+    });
+  };
+
+  // Start checking immediately
+  checkAndNavigate();
 }

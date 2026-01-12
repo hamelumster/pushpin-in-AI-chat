@@ -80,8 +80,14 @@ function findMessageContainer(element) {
       '.font-claude-message',
       '[data-testid="user-message"]',
       '[data-testid="assistant-message"]',
+      'div[class*="font-user-message"]',
+      'div[class*="font-claude-message"]',
       '.whitespace-pre-wrap',
-      'div[class*="message"]'
+      'div[class*="message"]',
+      'div.font-user-message',
+      'div.font-claude-message',
+      '[class*="Message"]',
+      'div[class*="prose"]'
     ],
     'gemini': [
       '[data-message-index]',
@@ -135,26 +141,141 @@ function findMessageContainer(element) {
   return null;
 }
 
-// Create a unique identifier for the text location
+// Extract clean chat message text (without UI elements)
+function extractChatMessageText(messageElement) {
+  // Clone element to avoid modifying original
+  const clone = messageElement.cloneNode(true);
+
+  // Remove all UI/service elements that shouldn't be part of the message
+  const selectorsToRemove = [
+    '.ai-bookmark-dialog',
+    '#ai-bookmark-dialog',
+    'button',
+    'input',
+    'textarea',
+    'select',
+    '[role="button"]',
+    '.metadata',
+    '.timestamp',
+    '.actions',
+    '.toolbar',
+    '[class*="button"]',
+    '[class*="input"]',
+    'script',
+    'style'
+  ];
+
+  selectorsToRemove.forEach(selector => {
+    try {
+      clone.querySelectorAll(selector).forEach(el => el.remove());
+    } catch (e) {
+      // Invalid selector, skip
+    }
+  });
+
+  // Get text and normalize whitespace
+  let text = clone.textContent || '';
+
+  // Normalize: replace multiple spaces/newlines with single space
+  text = text.replace(/\s+/g, ' ').trim();
+
+  return text;
+}
+
+// Create XPath for an element
+function getXPath(element) {
+  if (element.id) {
+    return `//*[@id="${element.id}"]`;
+  }
+
+  if (element === document.body) {
+    return '/html/body';
+  }
+
+  let ix = 0;
+  const siblings = element.parentNode ? element.parentNode.childNodes : [];
+
+  for (let i = 0; i < siblings.length; i++) {
+    const sibling = siblings[i];
+    if (sibling === element) {
+      const parentPath = getXPath(element.parentNode);
+      const tagName = element.tagName.toLowerCase();
+      return `${parentPath}/${tagName}[${ix + 1}]`;
+    }
+    if (sibling.nodeType === 1 && sibling.tagName === element.tagName) {
+      ix++;
+    }
+  }
+}
+
+// Get element by XPath
+function getElementByXPath(xpath) {
+  return document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+}
+
+// Create a unique identifier for the text location - SIMPLIFIED
 function createTextAnchor(selectedText, messageElement) {
-  const textContent = messageElement.textContent;
-  const startIndex = textContent.indexOf(selectedText);
-  
-  // Get some context around the selected text
-  const contextBefore = textContent.substring(Math.max(0, startIndex - 50), startIndex);
-  const contextAfter = textContent.substring(startIndex + selectedText.length, 
-                                             Math.min(textContent.length, startIndex + selectedText.length + 50));
-  
+  // Normalize selected text
+  const normalizedSelected = selectedText.replace(/\s+/g, ' ').trim();
+
+  // Get XPath to the message element (most reliable anchor)
+  const xpath = getXPath(messageElement);
+
+  // Get simple text preview from the WHOLE message for verification
+  const messageText = messageElement.textContent.replace(/\s+/g, ' ').trim();
+  const previewLength = Math.min(200, messageText.length);
+  const messagePreview = messageText.substring(0, previewLength);
+
+  // Try to get unique attributes
+  const messageId = getMessageIdentifier(messageElement);
+
+  console.log('✅ Created text anchor:', {
+    xpath: xpath.substring(0, 80) + '...',
+    selectedLength: normalizedSelected.length,
+    messagePreviewLength: messagePreview.length,
+    hasMessageId: Object.keys(messageId).length > 0
+  });
+
   return {
-    selectedText: selectedText.substring(0, 200), // Limit length
-    contextBefore: contextBefore,
-    contextAfter: contextAfter,
-    startIndex: startIndex
+    selectedText: normalizedSelected.substring(0, 300),
+    xpath: xpath, // PRIMARY anchor - XPath to message element
+    messagePreview: messagePreview, // For verification
+    messageId: messageId // Additional verification
   };
 }
 
+// Get unique identifier for a message element
+function getMessageIdentifier(element) {
+  const identifiers = {};
+
+  // Try to find data attributes that might uniquely identify this message
+  if (element.hasAttribute) {
+    const attrs = element.attributes;
+    for (let i = 0; i < attrs.length; i++) {
+      const attr = attrs[i];
+      if (attr.name.startsWith('data-')) {
+        identifiers[attr.name] = attr.value;
+      }
+    }
+  }
+
+  // Get element's position in parent
+  const parent = element.parentElement;
+  if (parent) {
+    const siblings = Array.from(parent.children);
+    identifiers.elementIndex = siblings.indexOf(element);
+  }
+
+  // Get classes
+  if (element.className && typeof element.className === 'string') {
+    identifiers.classes = element.className.split(' ').filter(c => c.length > 0);
+  }
+
+  return identifiers;
+}
+
 // Show bookmark creation dialog
-function showBookmarkDialog(selectedText) {
+function showBookmarkDialog(selectedText, messageElement) {
   // Remove any existing dialog
   const existingDialog = document.getElementById('ai-bookmark-dialog');
   if (existingDialog) {
@@ -203,7 +324,7 @@ function showBookmarkDialog(selectedText) {
   dialog.querySelector('.ai-bookmark-save').addEventListener('click', () => {
     const name = input.value.trim();
     if (name) {
-      const success = saveBookmarkData(name, selectedText);
+      const success = saveBookmarkData(name, selectedText, messageElement);
       if (success) {
         dialog.remove();
         showToast('✓ Закладка сохранена');
@@ -243,37 +364,18 @@ function showBookmarkDialog(selectedText) {
   });
 }
 
-// Save bookmark data
-function saveBookmarkData(name, selectedText) {
-  const selection = window.getSelection();
-  if (!selection.rangeCount) {
-    console.error('No selection range found');
-    showToast('⚠ Не удалось получить выделение');
-    return false;
-  }
-
-  const range = selection.getRangeAt(0);
-  const startContainer = range.commonAncestorContainer;
-
-  console.log('Selection info:', {
-    selectedText: selectedText.substring(0, 50),
-    startContainer: startContainer,
-    platform: detectPlatform()
-  });
-
-  const messageElement = findMessageContainer(startContainer);
-
-  if (!messageElement) {
-    console.error('Could not find message container for element:', startContainer);
-    console.error('Parent elements:', getParentChain(startContainer, 5));
-    showToast('⚠ Не удалось определить сообщение');
-    return false;
-  }
-
-  console.log('Found message container:', messageElement);
+// Save bookmark data - messageElement is captured BEFORE dialog is shown
+function saveBookmarkData(name, selectedText, messageElement) {
+  console.log('💾 Saving bookmark with pre-captured container:', messageElement.tagName);
 
   const chatInfo = getChatInfo();
   const textAnchor = createTextAnchor(selectedText, messageElement);
+
+  console.log('📍 Text anchor created:', {
+    xpath: textAnchor.xpath,
+    selectedTextLength: textAnchor.selectedText.length,
+    messagePreviewLength: textAnchor.messagePreview.length
+  });
 
   const bookmark = {
     name: name,
@@ -288,7 +390,7 @@ function saveBookmarkData(name, selectedText) {
     bookmark: bookmark
   }, (response) => {
     if (response && response.success) {
-      console.log('Bookmark saved successfully');
+      console.log('✅ Bookmark saved successfully');
     }
   });
 
@@ -364,44 +466,162 @@ function navigateToBookmark(bookmark) {
   findAndScrollToText(bookmark.textAnchor);
 }
 
-// Find text and scroll to it
-function findAndScrollToText(textAnchor) {
-  const bodyText = document.body.innerText;
-  
-  // Try to find the text using context
-  const searchString = textAnchor.contextBefore + textAnchor.selectedText + textAnchor.contextAfter;
-  
-  // Create a TreeWalker to find text nodes
-  const walker = document.createTreeWalker(
-    document.body,
-    NodeFilter.SHOW_TEXT,
-    null,
-    false
-  );
-  
-  let node;
+// Find text and scroll to it - ULTRA SIMPLIFIED WITH XPATH
+function findAndScrollToText(textAnchor, retryCount = 0) {
+  console.log('🔍 Finding text, attempt:', retryCount + 1);
+
   let found = false;
-  
-  while (node = walker.nextNode()) {
-    if (node.textContent.includes(textAnchor.selectedText)) {
-      const element = node.parentElement;
-      const messageContainer = findMessageContainer(element);
-      
-      if (messageContainer) {
-        // Scroll to element
-        messageContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        
-        // Highlight the text temporarily
-        highlightElement(messageContainer);
+
+  // STRATEGY 1: Try to find by XPath (most reliable)
+  if (textAnchor.xpath) {
+    console.log('📍 Trying XPath:', textAnchor.xpath.substring(0, 80) + '...');
+
+    const element = getElementByXPath(textAnchor.xpath);
+
+    if (element) {
+      console.log('✅ Found element by XPath!');
+
+      // Verify it contains our text
+      const elementText = element.textContent.replace(/\s+/g, ' ').trim();
+      if (elementText.includes(textAnchor.selectedText)) {
+        console.log('✅ Text verified in element');
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        highlightElement(element);
+        showToast('✓ Закладка найдена');
         found = true;
-        break;
+        return;
+      } else {
+        console.warn('⚠ XPath found element but text not matched');
+      }
+    } else {
+      console.warn('⚠ XPath did not find element');
+    }
+  }
+
+  // STRATEGY 2: Fallback - search by text content
+  if (!found) {
+    console.log('🔄 Falling back to text search...');
+
+    const platform = detectPlatform();
+    const allContainers = getAllMessageContainers(platform);
+
+    console.log(`📦 Found ${allContainers.length} message containers on page`);
+
+    for (let i = 0; i < allContainers.length; i++) {
+      const container = allContainers[i];
+      const containerText = container.textContent.replace(/\s+/g, ' ').trim();
+
+      // Check if container contains our selected text
+      if (containerText.includes(textAnchor.selectedText)) {
+        // Additional verification with message preview
+        if (textAnchor.messagePreview) {
+          const preview = containerText.substring(0, textAnchor.messagePreview.length);
+          if (preview === textAnchor.messagePreview) {
+            console.log(`✅ Found exact match by text + preview at container #${i}`);
+            container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            highlightElement(container);
+            showToast('✓ Закладка найдена');
+            found = true;
+            return;
+          }
+        } else {
+          // No preview, just match by text
+          console.log(`✅ Found match by text at container #${i}`);
+          container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          highlightElement(container);
+          showToast('✓ Закладка найдена');
+          found = true;
+          return;
+        }
       }
     }
   }
-  
+
+  // Retry if not found
   if (!found) {
-    showToast('⚠ Текст не найден на странице');
+    if (retryCount < 5) {
+      console.log('⏳ Text not found, retrying in 1 second...');
+      setTimeout(() => {
+        findAndScrollToText(textAnchor, retryCount + 1);
+      }, 1000);
+    } else {
+      console.error('❌ Text not found after', retryCount + 1, 'attempts');
+      showToast('⚠ Текст не найден на странице');
+    }
   }
+}
+
+// Get all message containers on the page
+function getAllMessageContainers(platform) {
+  const selectors = {
+    'chatgpt': '[data-message-author-role], [data-testid^="conversation-turn"], article',
+    'claude': '[data-test-render-count], .font-claude-message, div[class*="font-user-message"], div[class*="font-claude-message"], div[class*="message"], [class*="Message"], div[class*="prose"]',
+    'gemini': '[data-message-index], .message-content, .model-response-text',
+    'deepseek': '.message-wrapper, .chat-message'
+  };
+
+  const selector = selectors[platform];
+  if (!selector) {
+    console.warn('Unknown platform, using fallback selector');
+    return Array.from(document.querySelectorAll('div')).filter(el => {
+      const textLength = (el.textContent || '').trim().length;
+      return textLength > 50 && el.children.length > 0;
+    });
+  }
+
+  try {
+    const elements = Array.from(document.querySelectorAll(selector));
+    // Remove duplicates by keeping unique elements
+    const uniqueElements = [];
+    const seen = new Set();
+    for (const el of elements) {
+      if (!seen.has(el)) {
+        seen.add(el);
+        uniqueElements.push(el);
+      }
+    }
+    return uniqueElements;
+  } catch (e) {
+    console.error('Error querying selectors:', e);
+    return [];
+  }
+}
+
+// Compare message identifiers to find exact match
+function compareMessageIdentifiers(element, savedIdentifiers) {
+  let score = 0;
+
+  // Check data attributes
+  for (const [attrName, attrValue] of Object.entries(savedIdentifiers)) {
+    if (attrName.startsWith('data-') && element.hasAttribute && element.hasAttribute(attrName)) {
+      if (element.getAttribute(attrName) === attrValue) {
+        score += 15; // Strong match
+      }
+    }
+  }
+
+  // Check element index
+  if (savedIdentifiers.elementIndex !== undefined) {
+    const parent = element.parentElement;
+    if (parent) {
+      const siblings = Array.from(parent.children);
+      const currentIndex = siblings.indexOf(element);
+      if (currentIndex === savedIdentifiers.elementIndex) {
+        score += 10;
+      }
+    }
+  }
+
+  // Check classes
+  if (savedIdentifiers.classes && element.className && typeof element.className === 'string') {
+    const currentClasses = element.className.split(' ').filter(c => c.length > 0);
+    const matchingClasses = savedIdentifiers.classes.filter(c => currentClasses.includes(c));
+    if (matchingClasses.length > 0) {
+      score += Math.min(matchingClasses.length * 2, 10);
+    }
+  }
+
+  return score;
 }
 
 // Highlight element temporarily
@@ -415,7 +635,55 @@ function highlightElement(element) {
 // Listen for messages from background script or popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === 'createBookmark') {
-    showBookmarkDialog(request.selectedText);
+    // CRITICAL: Capture selection and container BEFORE showing dialog
+    const selection = window.getSelection();
+    if (!selection.rangeCount) {
+      showToast('⚠ Не удалось получить выделение');
+      sendResponse({ success: false });
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    const startContainer = range.commonAncestorContainer;
+
+    console.log('📌 Capturing selection before dialog:', {
+      selectedText: request.selectedText.substring(0, 50),
+      startContainer: startContainer,
+      platform: detectPlatform()
+    });
+
+    // Find message container from ORIGINAL selection
+    let messageElement = findMessageContainer(startContainer);
+
+    // Fallback: parent traversal
+    if (!messageElement) {
+      console.warn('Container not found by findMessageContainer, trying traversal...');
+      let current = startContainer;
+      while (current && current !== document.body) {
+        if (current.nodeType === 1) {
+          const textLength = (current.textContent || '').trim().length;
+          if (textLength > request.selectedText.length + 50) {
+            messageElement = current;
+            console.log('✓ Found container by traversal:', current.tagName);
+            break;
+          }
+        }
+        current = current.parentElement;
+      }
+    }
+
+    if (!messageElement) {
+      console.error('❌ Could not find message container');
+      console.error('Parent chain:', getParentChain(startContainer, 10));
+      showToast('⚠ Не удалось определить сообщение');
+      sendResponse({ success: false });
+      return;
+    }
+
+    console.log('✅ Found message container:', messageElement);
+
+    // Now show dialog and pass the captured container
+    showBookmarkDialog(request.selectedText, messageElement);
     sendResponse({ success: true });
   } else if (request.action === 'navigateToBookmark') {
     navigateToBookmark(request.bookmark);

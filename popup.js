@@ -112,38 +112,36 @@ function renderBookmarks() {
   });
 }
 
-// Navigate to bookmark
+// Navigate to bookmark (delegates to background script)
 function navigateToBookmark(bookmark) {
   // Get current tab
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     if (tabs.length === 0) return;
-    
+
     const currentTab = tabs[0];
-    const currentUrl = currentTab.url;
-    
-    // Check if we're on the same chat
-    if (currentUrl === bookmark.url) {
-      // Same page, just scroll to bookmark
-      chrome.tabs.sendMessage(currentTab.id, {
-        action: 'navigateToBookmark',
-        bookmark: bookmark
-      });
-    } else {
-      // Different page, open the URL first then scroll
-      chrome.tabs.update(currentTab.id, { url: bookmark.url }, () => {
-        // Wait a bit for page to load, then scroll
-        setTimeout(() => {
-          chrome.tabs.sendMessage(currentTab.id, {
-            action: 'navigateToBookmark',
-            bookmark: bookmark
-          });
-        }, 1500);
-      });
-    }
+
+    console.log('📤 Popup sending navigation request to background');
+
+    // Send navigation request to background script
+    // Background script will handle everything, even after popup closes
+    chrome.runtime.sendMessage({
+      action: 'navigateToBookmarkFromPopup',
+      bookmark: bookmark,
+      tabId: currentTab.id,
+      currentUrl: currentTab.url
+    }, (response) => {
+      if (chrome.runtime.lastError) {
+        console.error('Failed to send navigation request:', chrome.runtime.lastError);
+      } else {
+        console.log('✓ Navigation request sent to background');
+      }
+    });
+
+    // Close popup immediately - background will handle the rest
+    setTimeout(() => {
+      window.close();
+    }, 100);
   });
-  
-  // Close popup
-  window.close();
 }
 
 // Delete bookmark
