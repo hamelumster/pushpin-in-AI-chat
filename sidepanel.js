@@ -2,6 +2,7 @@
 
 let allBookmarks = [];
 let filteredBookmarks = [];
+const pendingLoads = {};
 
 // Initialize popup
 document.addEventListener('DOMContentLoaded', () => {
@@ -86,6 +87,7 @@ function renderBookmarks() {
       </div>
       <div class="bookmark-preview">${escapeHtml(bookmark.messagePreview)}</div>
       <div class="bookmark-date">${formatDate(bookmark.createdAt)}</div>
+      <div class="bookmark-progress"></div>
     </div>
   `).join('');
   
@@ -113,37 +115,51 @@ function renderBookmarks() {
   });
 }
 
+function setBookmarkLoading(bookmarkId, isLoading) {
+  const el = document.querySelector(`.bookmark-item[data-id="${bookmarkId}"]`);
+  if (!el) return;
+  el.classList.toggle('is-loading', !!isLoading);
+}
+
 // Navigate to bookmark (delegates to background script)
 function navigateToBookmark(bookmark) {
-  // Get current tab
+  setBookmarkLoading(bookmark.id, true);
+
+  // если вдруг ack не придёт (ошибка/страница другая) — снимем через 12с
+  const timeoutId = setTimeout(() => {
+    setBookmarkLoading(bookmark.id, false);
+  }, 12000);
+
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    if (tabs.length === 0) return;
+    if (tabs.length === 0) {
+      clearTimeout(timeoutId);
+      setBookmarkLoading(bookmark.id, false);
+      return;
+    }
 
     const currentTab = tabs[0];
 
-    console.log('📤 Popup sending navigation request to background');
-
-    // Send navigation request to background script
-    // Background script will handle everything, even after popup closes
     chrome.runtime.sendMessage({
-      action: 'navigateToBookmarkFromPopup',
-      bookmark: bookmark,
+      action: 'navigateToBookmarkFromSidepanel',
+      bookmark,
       tabId: currentTab.id,
       currentUrl: currentTab.url
     }, (response) => {
       if (chrome.runtime.lastError) {
+        clearTimeout(timeoutId);
+        setBookmarkLoading(bookmark.id, false);
         console.error('Failed to send navigation request:', chrome.runtime.lastError);
       } else {
+        // ждём ack через runtime.onMessage ниже
         console.log('✓ Navigation request sent to background');
       }
     });
-
-    // Close popup immediately - background will handle the rest
-    // setTimeout(() => {
-    //   window.close();
-    // }, 100);
   });
+
+  // сохраним timeoutId по bookmarkId (чтобы снять, когда придёт ack)
+  pendingLoads[bookmark.id] = timeoutId;
 }
+
 
 // Delete bookmark
 function deleteBookmark(id) {
@@ -224,3 +240,18 @@ function escapeHtml(text) {
   div.textContent = text;
   return div.innerHTML;
 }
+
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.action !== 'bookmarkNavigationStatus') return;
+
+  const { bookmarkId } = msg;
+  if (!bookmarkId) return;
+
+  // снять таймаут
+  if (pendingLoads[bookmarkId]) {
+    clearTimeout(pendingLoads[bookmarkId]);
+    delete pendingLoads[bookmarkId];
+  }
+
+  setBookmarkLoading(bookmarkId, false);
+});

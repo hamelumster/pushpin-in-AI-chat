@@ -37,7 +37,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // Handle navigation request from popup
     navigateToBookmarkInBackground(request.bookmark, request.tabId, request.currentUrl);
     sendResponse({ success: true });
-  }
+  } else if (request.action === "navigateToBookmarkFromSidepanel") {
+  navigateToBookmarkInBackground(request.bookmark, request.tabId, request.currentUrl);
+  sendResponse({ success: true });
+  } else if (request.action === "bookmarkNavigationStatus") {
+  // просто ретранслируем всем страницам расширения (side panel поймает)
+  chrome.runtime.sendMessage(request);
+  sendResponse({ success: true });
+}
 });
 
 // Save bookmark to storage

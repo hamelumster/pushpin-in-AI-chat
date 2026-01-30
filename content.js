@@ -410,6 +410,7 @@ function showToast(message) {
 
 // Navigate to bookmark
 function navigateToBookmark(bookmark) {
+  window.__aiBookmarkLastNavId = bookmark.id;
   const currentChatInfo = getChatInfo();
   
   // Check if we're on the correct page
@@ -470,6 +471,11 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
 
         highlightElement(element);
         showToast('✓ Закладка найдена');
+        chrome.runtime.sendMessage({
+        action: 'bookmarkNavigationStatus',
+        bookmarkId: (window.__aiBookmarkLastNavId || null),
+        status: 'found'
+        });
         found = true;
         return;
       } else {
@@ -508,6 +514,11 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
 
             highlightElement(container);
             showToast('✓ Закладка найдена');
+            chrome.runtime.sendMessage({
+            action: 'bookmarkNavigationStatus',
+            bookmarkId: (window.__aiBookmarkLastNavId || null),
+            status: 'found'
+            });
             found = true;
             return;
           }
@@ -526,6 +537,11 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
 
           highlightElement(container);
           showToast('✓ Закладка найдена');
+          chrome.runtime.sendMessage({
+          action: 'bookmarkNavigationStatus',
+          bookmarkId: (window.__aiBookmarkLastNavId || null),
+          status: 'found'
+          });
           found = true;
           return;
         }
@@ -544,6 +560,11 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
     } else {
       console.error('❌ Text not found after', retryCount + 1, 'attempts');
       showToast('⚠ Текст не найден на странице');
+      chrome.runtime.sendMessage({
+      action: 'bookmarkNavigationStatus',
+      bookmarkId: (window.__aiBookmarkLastNavId || null),
+      status: 'not_found'
+      });
     }
   }
 }

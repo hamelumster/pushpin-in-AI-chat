@@ -288,3 +288,39 @@ body {
   object-fit: contain;
   display: inline-block;
 }
+
+.bookmark-item.is-loading {
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.bookmark-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  overflow: hidden;
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
+  display: none;
+}
+
+.bookmark-item.is-loading .bookmark-progress {
+  display: block;
+}
+
+.bookmark-progress::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  background: #4a90e2;
+  animation: bookmark-indeterminate 1.0s infinite ease-in-out;
+}
+
+@keyframes bookmark-indeterminate {
+  0%   { left: -35%; }
+  100% { left: 100%; }
+}
