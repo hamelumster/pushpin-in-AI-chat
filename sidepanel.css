@@ -6,13 +6,90 @@
   box-sizing: border-box;
 }
 
+:root {
+  --bg: #f8f9fa;
+  --panel: #ffffff;
+  --text: #1a1a1a;
+
+  --border: #e0e0e0;
+  --muted: #666;
+  --muted2: #999;
+
+  --hover: #f0f0f0;
+
+  --input-bg: #ffffff;
+  --input-border: #e0e0e0;
+
+  --accent: #4a90e2;
+  --danger: #e74c3c;
+
+  --shadow-accent: rgba(74, 144, 226, 0.1);
+}
+
+/* system: как есть, но если система dark — переопределяем */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121212;
+    --panel: #1e1e1e;
+    --text: #eaeaea;
+
+    --border: #2a2a2a;
+    --muted: #b0b0b0;
+    --muted2: #8a8a8a;
+
+    --hover: #2a2a2a;
+
+    --input-bg: #1e1e1e;
+    --input-border: #2a2a2a;
+
+    --shadow-accent: rgba(74, 144, 226, 0.18);
+  }
+}
+
+/* принудительная светлая */
+html[data-theme="light"] {
+  --bg: #f8f9fa;
+  --panel: #ffffff;
+  --text: #1a1a1a;
+
+  --border: #e0e0e0;
+  --muted: #666;
+  --muted2: #999;
+
+  --hover: #f0f0f0;
+
+  --input-bg: #ffffff;
+  --input-border: #e0e0e0;
+
+  --shadow-accent: rgba(74, 144, 226, 0.1);
+}
+
+/* принудительная тёмная */
+html[data-theme="dark"] {
+  --bg: #121212;
+  --panel: #1e1e1e;
+  --text: #eaeaea;
+
+  --border: #2a2a2a;
+  --muted: #b0b0b0;
+  --muted2: #8a8a8a;
+
+  --hover: #2a2a2a;
+
+  --input-bg: #1e1e1e;
+  --input-border: #2a2a2a;
+
+  --shadow-accent: rgba(74, 144, 226, 0.18);
+}
+
+
 body {
   width: 100%;
   height: 100%;
   min-height: 100%;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
-  background: #f8f9fa;
-  color: #1a1a1a;
+  background: var(--bg);
+  color: var(--text);
 }
 
 .popup-container {
@@ -27,14 +104,14 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  background: white;
-  border-bottom: 1px solid #e0e0e0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
 }
 
 .popup-header h1 {
   font-size: 18px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--text);
 }
 
 .header-actions {
@@ -52,26 +129,28 @@ body {
   justify-content: center;
   border-radius: 6px;
   cursor: pointer;
-  color: #666;
+  color: var(--muted);
   transition: all 0.2s;
 }
 
 .icon-btn:hover {
-  background: #f0f0f0;
-  color: #1a1a1a;
+  background: var(--hover);
+  color: var(--text);
 }
 
 /* Search */
 .search-container {
   padding: 12px 20px;
-  background: white;
-  border-bottom: 1px solid #e0e0e0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
 }
 
 #search-input {
   width: 100%;
   padding: 10px 12px;
-  border: 2px solid #e0e0e0;
+  border: 2px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -86,10 +165,10 @@ body {
 /* Stats */
 .stats {
   padding: 8px 20px;
-  background: white;
-  border-bottom: 1px solid #e0e0e0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
   font-size: 13px;
-  color: #666;
+  color: var(--muted);
 }
 
 /* Bookmarks List */
@@ -100,8 +179,8 @@ body {
 }
 
 .bookmark-item {
-  background: white;
-  border: 1px solid #e0e0e0;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 8px;
@@ -111,8 +190,8 @@ body {
 }
 
 .bookmark-item:hover {
-  border-color: #4a90e2;
-  box-shadow: 0 2px 8px rgba(74, 144, 226, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px var(--shadow-accent);
 }
 
 .bookmark-item:active {
@@ -129,7 +208,7 @@ body {
 .bookmark-name {
   font-weight: 600;
   font-size: 14px;
-  color: #1a1a1a;
+  color: var(--text);
   flex: 1;
   line-height: 1.4;
   word-break: break-word;
@@ -158,12 +237,12 @@ body {
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  background: #f0f0f0;
+  background: var(--hover);
+  color: var(--muted);
   border-radius: 4px;
   font-size: 11px;
   font-weight: 500;
   text-transform: uppercase;
-  color: #666;
   margin-bottom: 6px;
 }
 
@@ -189,7 +268,7 @@ body {
 
 .bookmark-preview {
   font-size: 12px;
-  color: #666;
+  color: var(--muted);
   line-height: 1.5;
   margin-top: 6px;
   display: -webkit-box;
@@ -200,7 +279,7 @@ body {
 
 .bookmark-date {
   font-size: 11px;
-  color: #999;
+  color: var(--muted2);
   margin-top: 6px;
 }
 
@@ -212,7 +291,7 @@ body {
   justify-content: center;
   padding: 40px 20px;
   text-align: center;
-  color: #999;
+  color: var(--muted2);
   height: 100%;
 }
 
@@ -228,14 +307,14 @@ body {
 .empty-state h3 {
   font-size: 16px;
   font-weight: 600;
-  color: #666;
+  color: var(--muted);
   margin-bottom: 8px;
 }
 
 .empty-state p {
   font-size: 13px;
   line-height: 1.6;
-  color: #999;
+  color: var(--muted2);
   max-width: 280px;
 }
 
@@ -316,7 +395,7 @@ body {
   top: 0;
   bottom: 0;
   width: 35%;
-  background: #4a90e2;
+  background: var(--accent);
   animation: bookmark-indeterminate 1.0s infinite ease-in-out;
 }
 

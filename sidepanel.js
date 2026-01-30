@@ -4,8 +4,12 @@ let allBookmarks = [];
 let filteredBookmarks = [];
 const pendingLoads = {};
 
+const THEME_KEY = 'themePreference';
+const THEMES = ['system', 'light', 'dark']; // цикл по кругу
+
 // Initialize popup
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  await initTheme();
   loadBookmarks();
   setupEventListeners();
 });
@@ -20,6 +24,13 @@ function setupEventListeners() {
   // Search input
   document.getElementById('search-input').addEventListener('input', (e) => {
     filterBookmarks(e.target.value);
+  });
+
+  document.getElementById('theme-btn').addEventListener('click', async () => {
+  const current = await getStoredTheme();
+  const next = nextTheme(current);
+  await setStoredTheme(next);
+  applyTheme(next);
   });
 
   // Settings button (placeholder)
@@ -240,6 +251,50 @@ function escapeHtml(text) {
   div.textContent = text;
   return div.innerHTML;
 }
+
+async function initTheme() {
+  const theme = await getStoredTheme();
+  applyTheme(theme);
+}
+
+function applyTheme(theme) {
+  // ставим атрибут на <html>
+  document.documentElement.setAttribute('data-theme', theme);
+
+  // обновляем кнопку
+  const btn = document.getElementById('theme-btn');
+  if (!btn) return;
+
+  const label = theme === 'system' ? 'system' : theme;
+  btn.title = `Тема: ${label}`;
+
+  // иконка (можно поменять как хочешь)
+  btn.textContent =
+    theme === 'light' ? '☀️' :
+    theme === 'dark'  ? '🌙' :
+                        '🌗';
+}
+
+function nextTheme(current) {
+  const idx = THEMES.indexOf(current);
+  return THEMES[(idx + 1) % THEMES.length];
+}
+
+function getStoredTheme() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get([THEME_KEY], (res) => {
+      const theme = res[THEME_KEY];
+      resolve(THEMES.includes(theme) ? theme : 'system');
+    });
+  });
+}
+
+function setStoredTheme(theme) {
+  return new Promise((resolve) => {
+    chrome.storage.local.set({ [THEME_KEY]: theme }, resolve);
+  });
+}
+
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.action !== 'bookmarkNavigationStatus') return;
