@@ -177,3 +177,7 @@ function waitForPageLoadInBackground(tabId, bookmark, maxAttempts = 20) {
   // Start checking immediately
   checkAndNavigate();
 }
+
+chrome.action.onClicked.addListener(async (tab) => {
+  await chrome.sidePanel.open({ tabId: tab.id });
+});
