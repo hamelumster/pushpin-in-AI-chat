@@ -281,3 +281,10 @@ body {
 .bookmark-item {
   animation: fadeIn 0.3s ease;
 }
+
+.platform-icon {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  display: inline-block;
+}

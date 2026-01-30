@@ -178,12 +178,15 @@ function updateStats() {
 // Get platform icon
 function getPlatformIcon(platform) {
   const icons = {
-    'chatgpt': '🤖',
-    'claude': '🎭',
-    'gemini': '💎',
-    'deepseek': '🔍'
+    chatgpt: 'icons/platforms/chatgpt.png',
+    claude: 'icons/platforms/claude.png',
+    gemini: '💎',
+    deepseek: 'icons/platforms/deepseek.png'
   };
-  return icons[platform] || '💬';
+  const src = iconMap[platform];
+  if (!src) return '';
+
+  return `<img class="platform-icon" src="${src}" alt="${platform}">`;
 }
 
 // Format date
