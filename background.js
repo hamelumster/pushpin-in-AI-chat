@@ -31,8 +31,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     });
     return true; // Required for async response
   } else if (request.action === "deleteBookmark") {
-    deleteBookmark(request.id);
-    sendResponse({ success: true });
+    (async () => {
+      await deleteBookmark(request.id);
+      sendResponse({ success: true });
+    })();
+    return true; // важно для async sendResponse
   } else if (request.action === "navigateToBookmarkFromPopup") {
     // Handle navigation request from popup
     navigateToBookmarkInBackground(request.bookmark, request.tabId, request.currentUrl);
