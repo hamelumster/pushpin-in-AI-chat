@@ -41,12 +41,13 @@
   }
   
   .ai-bookmark-preview {
-    background: #3d3d3d;
-    border-color: #4d4d4d;
+    background: #3d3d3d !important;
+    border-color: #4d4d4d !important;
   }
   
   .ai-bookmark-text {
-    color: #b0b0b0;
+    color: #b0b0b0 !important;
+    background: transparent !important;
   }
 }
 
