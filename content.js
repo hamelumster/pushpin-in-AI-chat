@@ -426,6 +426,78 @@ function navigateToBookmark(bookmark) {
   findAndScrollToText(bookmark.textAnchor);
 }
 
+function normalizeSpaces(s) {
+  return (s || '').replace(/\s+/g, ' ');
+}
+
+// Собираем все текстовые узлы и "склеиваем" их в одну строку + карту индексов
+function buildTextIndex(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+
+  const nodes = [];
+  let full = '';
+  let node;
+
+  while ((node = walker.nextNode())) {
+    const text = node.nodeValue || '';
+    if (!text) continue;
+
+    const start = full.length;
+    full += text; // важно: НЕ trim() здесь
+    const end = full.length;
+
+    nodes.push({ node, start, end });
+  }
+
+  return { full, nodes };
+}
+
+// Ищем строку в "склеенном" тексте, но сравнение делаем по нормализованным пробелам
+function findMatchInIndexedText(index, needle) {
+  const fullNorm = normalizeSpaces(index.full);
+  const needleNorm = normalizeSpaces(needle).trim();
+
+  if (!needleNorm) return null;
+
+  const pos = fullNorm.indexOf(needleNorm);
+  if (pos === -1) return null;
+
+  // Нужно перевести pos из fullNorm в исходный index.full
+  // Чтобы не усложнять, делаем поиск в исходном тексте по нескольким вариантам:
+  // 1) как есть
+  // 2) нормализованное needle ищем в исходном full по "мягкому" регулярному выражению пробелов
+  const directPos = index.full.indexOf(needle);
+  if (directPos !== -1) return { start: directPos, length: needle.length };
+
+  // regex: пробелы/переносы в needle превращаем в \s+
+  const re = new RegExp(needleNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+  const m = re.exec(index.full);
+  if (m && typeof m.index === 'number') return { start: m.index, length: m[0].length };
+
+  // fallback: если не нашли в исходном — используем позицию в нормализованном (будет чуть менее точно)
+  return { startNorm: pos, lengthNorm: needleNorm.length, mode: 'norm' };
+}
+
+// Преобразуем глобальный индекс "start" в (textNode, offset)
+function resolveNodeOffset(index, match) {
+  if (!match) return null;
+
+  // если match в исходном тексте
+  if (typeof match.start === 'number') {
+    const globalPos = match.start;
+
+    for (const rec of index.nodes) {
+      if (globalPos >= rec.start && globalPos <= rec.end) {
+        return { node: rec.node, offset: globalPos - rec.start };
+      }
+    }
+    return null;
+  }
+
+  // если match только в нормализованном тексте — fallback: вернём первый узел, где вообще есть needle (как раньше)
+  return null;
+}
+
 // Find text and scroll to it - ULTRA SIMPLIFIED WITH XPATH
 function findAndScrollToText(textAnchor, retryCount = 0) {
   console.log('🔍 Finding text, attempt:', retryCount + 1);
@@ -459,13 +531,13 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
         console.log('✅ Text verified in element');
 
         // NEW: Find exact text node inside container
-        const exactNode = findTextNodeInElement(element, textAnchor.selectedText);
+        const pos = findTextPositionInElement(element, textAnchor.selectedText);
 
-        if (exactNode) {
-          console.log('🎯 Found exact text node, scrolling to precise location');
-          scrollToTextNode(exactNode);
+        if (pos && pos.node) {
+          console.log('🎯 Found text position, scrolling precisely');
+          scrollToTextPosition(pos.node, pos.offset);
         } else {
-          console.log('⚠ Exact text node not found, scrolling to container');
+          console.log('⚠ Exact text position not found, scrolling to container');
           element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
@@ -504,12 +576,14 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
             console.log(`✅ Found exact match by text + preview at container #${i}`);
 
             // Find exact text node
-            const exactNode = findTextNodeInElement(container, textAnchor.selectedText);
-            if (exactNode) {
-              console.log('🎯 Scrolling to exact text node');
-              scrollToTextNode(exactNode);
+            const pos = findTextPositionInElement(element, textAnchor.selectedText);
+
+            if (pos && pos.node) {
+              console.log('🎯 Found text position, scrolling precisely');
+              scrollToTextPosition(pos.node, pos.offset);
             } else {
-              container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              console.log('⚠ Exact text position not found, scrolling to container');
+              element.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
 
             highlightElement(container);
@@ -527,12 +601,14 @@ function findAndScrollToText(textAnchor, retryCount = 0) {
           console.log(`✅ Found match by text at container #${i}`);
 
           // Find exact text node
-          const exactNode = findTextNodeInElement(container, textAnchor.selectedText);
-          if (exactNode) {
-            console.log('🎯 Scrolling to exact text node');
-            scrollToTextNode(exactNode);
+          const pos = findTextPositionInElement(element, textAnchor.selectedText);
+
+          if (pos && pos.node) {
+            console.log('🎯 Found text position, scrolling precisely');
+            scrollToTextPosition(pos.node, pos.offset);
           } else {
-            container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            console.log('⚠ Exact text position not found, scrolling to container');
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
 
           highlightElement(container);
@@ -606,65 +682,65 @@ function getAllMessageContainers(platform) {
 }
 
 // Find exact text node inside element
-function findTextNodeInElement(element, searchText) {
-  const normalizedSearch = searchText.replace(/\s+/g, ' ').trim();
+function findTextPositionInElement(element, searchText) {
+  const index = buildTextIndex(element);
+  const match = findMatchInIndexedText(index, searchText);
 
-  // Use TreeWalker to find all text nodes
-  const walker = document.createTreeWalker(
-    element,
-    NodeFilter.SHOW_TEXT,
-    null,
-    false
-  );
+  const resolved = resolveNodeOffset(index, match);
+  if (resolved) return resolved;
+
+  // fallback старого поведения: найти любой узел, где встречается нормализованный текст
+  const normalizedSearch = normalizeSpaces(searchText).trim();
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, null, false);
 
   let node;
-  while (node = walker.nextNode()) {
-    const normalizedText = node.textContent.replace(/\s+/g, ' ').trim();
-    if (normalizedText.includes(normalizedSearch)) {
-      return node;
+  while ((node = walker.nextNode())) {
+    const t = normalizeSpaces(node.textContent);
+    if (t.includes(normalizedSearch)) {
+      // попробуем найти смещение внутри узла
+      const local = t.indexOf(normalizedSearch);
+      return { node, offset: Math.max(0, local) };
     }
   }
 
   return null;
 }
 
-// Scroll to specific text node
-function scrollToTextNode(textNode) {
-  try {
-    // Create a range for the text node
-    const range = document.createRange();
-    range.selectNodeContents(textNode);
 
-    // Create a temporary marker element at the exact position
+// Scroll to specific text node
+function scrollToTextPosition(textNode, offset = 0) {
+  try {
+    const range = document.createRange();
+
+    // ставим курсор в конкретную позицию текста
+    const safeOffset = Math.min(Math.max(offset, 0), (textNode.nodeValue || '').length);
+    range.setStart(textNode, safeOffset);
+    range.setEnd(textNode, safeOffset);
+
     const marker = document.createElement('span');
     marker.id = 'ai-bookmark-scroll-marker';
-    marker.style.cssText = 'position: absolute; width: 1px; height: 1px;';
+    marker.style.cssText = 'display:inline-block;width:1px;height:1px;';
 
-    // Insert marker at the start of the text
     range.insertNode(marker);
 
-    // Scroll to marker - it will be at the TOP of viewport
     marker.scrollIntoView({
       behavior: 'smooth',
-      block: 'start',  // Put marker at the top
+      block: 'center',
       inline: 'nearest'
     });
 
-    // Remove marker after scrolling
     setTimeout(() => {
-      if (marker && marker.parentNode) {
-        marker.parentNode.removeChild(marker);
-      }
-    }, 1000);
+      marker.remove();
+    }, 1200);
 
   } catch (e) {
-    console.error('Error scrolling to text node:', e);
-    // Fallback: scroll to parent element
-    if (textNode.parentElement) {
-      textNode.parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    console.error('Error scrolling to text position:', e);
+    if (textNode?.parentElement) {
+      textNode.parentElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 }
+
 
 // Highlight element temporarily
 function highlightElement(element) {
